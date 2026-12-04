@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MindCare 心语 · 管理端</title>
+<style>
+  :root {
+    --bg: #f4f7f6; --card: #fff; --primary: #2f7d74; --text: #22302e;
+    --muted: #6b7b78; --border: #dde7e4; --danger: #b3261e; --ok: #2e7d32;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); }
+  .hidden { display: none !important; }
+  /* 登录页 */
+  #loginPage { max-width: 360px; margin: 12vh auto; background: var(--card); padding: 32px; border-radius: 14px; border: 1px solid var(--border); }
+  #loginPage h1 { font-size: 20px; color: var(--primary); margin-bottom: 6px; }
+  #loginPage p { font-size: 12px; color: var(--muted); margin-bottom: 20px; }
+  #loginPage input { width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
+  #loginPage button { width: 100%; padding: 10px; background: var(--primary); color: #fff; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; }
+  #loginError { color: var(--danger); font-size: 12px; margin-top: 10px; }
+  /* 主框架 */
+  header { background: var(--card); border-bottom: 1px solid var(--border); padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: 17px; color: var(--primary); }
+  header button { background: none; border: 1px solid var(--border); padding: 6px 14px; border-radius: 8px; cursor: pointer; }
+  nav { display: flex; gap: 4px; padding: 0 24px; background: var(--card); border-bottom: 1px solid var(--border); }
+  nav button { border: none; background: none; padding: 12px 16px; font-size: 14px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; }
+  nav button.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+  main { padding: 20px 24px; }
+  section { display: none; }
+  section.active { display: block; }
+  /* 状态卡 */
+  .status-grid { display: flex; gap: 14px; flex-wrap: wrap; }
+  .status-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 24px; min-width: 150px; }
+  .status-card .name { font-size: 13px; color: var(--muted); }
+  .status-card .state { font-size: 22px; font-weight: 700; margin-top: 6px; }
+  .status-card .state.ok { color: var(--ok); }
+  .status-card .state.bad { color: var(--danger); }
+  .status-card .time { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  /* 表格 */
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  th, td { padding: 10px 12px; font-size: 13px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { background: var(--primary-soft, #e3f0ee); font-weight: 600; }
+  td .op { color: var(--primary); cursor: pointer; margin-right: 10px; }
+  td .op.danger { color: var(--danger); }
+  .toolbar { margin-bottom: 14px; display: flex; gap: 10px; align-items: center; }
+  .toolbar input, .toolbar select { padding: 8px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+  .toolbar button { padding: 8px 16px; background: var(--primary); color: #fff; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; }
+  textarea.json { width: 100%; font-family: monospace; font-size: 12px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; }
+  /* 弹窗 */
+  #modal { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; align-items: center; justify-content: center; z-index: 20; }
+  #modal.open { display: flex; }
+  #modal .box { background: #fff; border-radius: 14px; padding: 24px; width: 560px; max-height: 85vh; overflow-y: auto; }
+  #modal h3 { margin-bottom: 14px; }
+  #modal label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  #modal input, #modal textarea, #modal select { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+  #modal .actions { margin-top: 16px; display: flex; gap: 10px; justify-content: flex-end; }
+  #modal .actions button { padding: 8px 18px; border-radius: 8px; border: 1px solid var(--border); background: #fff; cursor: pointer; }
+  #modal .actions button.primary { background: var(--primary); color: #fff; border: none; }
+  .toast { position: fixed; top: 16px; right: 16px; background: var(--text); color: #fff; padding: 10px 18px; border-radius: 10px; font-size: 13px; z-index: 30; }
+</style>
+</head>
+<body>
+
+<div id="loginPage">
+  <h1>MindCare 心语 · 管理端</h1>
+  <p>FAQ 与知识库内容管理(默认账号 admin / admin123,请尽快修改)</p>
+  <input id="loginUser" placeholder="用户名" value="admin">
+  <input id="loginPass" type="password" placeholder="密码">
+  <button onclick="doLogin()">登录</button>
+  <div id="loginError"></div>
+</div>
+
+<div id="mainPage" class="hidden">
+  <header>
+    <h1>MindCare 心语 · 管理端</h1>
+    <button onclick="logout()">退出登录</button>
+  </header>
+  <nav>
+    <button data-tab="status" class="active" onclick="switchTab('status')">系统状态</button>
+    <button data-tab="faq" onclick="switchTab('faq')">FAQ 管理</button>
+    <button data-tab="docs" onclick="switchTab('docs')">知识库文档</button>
+    <button data-tab="intents" onclick="switchTab('intents')">意图类别</button>
+    <button data-tab="audit" onclick="switchTab('audit')">审计日志</button>
+  </nav>
+  <main>
+    <section id="tab-status" class="active">
+      <div class="status-grid" id="statusGrid"></div>
+    </section>
+    <section id="tab-faq">
+      <div class="toolbar">
+        <select id="faqFilter" onchange="loadFaqs()">
+          <option value="">全部审核状态</option>
+          <option value="approved">approved</option>
+          <option value="pending">pending</option>
+          <option value="rejected">rejected</option>
+        </select>
+        <button onclick="openFaqModal()">＋ 新增 FAQ</button>
+      </div>
+      <table><thead><tr>
+        <th>faq_id</th><th>问题</th><th>分类</th><th>审核状态</th><th>来源</th><th>操作</th>
+      </tr></thead><tbody id="faqBody"></tbody></table>
+    </section>
+    <section id="tab-docs">
+      <div class="toolbar">
+        <input type="file" id="docFile" accept=".md,.docx,.pdf">
+        <button onclick="uploadDoc()">上传并入库</button>
+        <button onclick="reindexAll()">全量重索引</button>
+      </div>
+      <table><thead><tr>
+        <th>doc_id</th><th>标题</th><th>类别</th><th>audience</th><th>审核</th><th>索引状态</th><th>分块数</th><th>操作</th>
+      </tr></thead><tbody id="docBody"></tbody></table>
+    </section>
+    <section id="tab-intents">
+      <table><thead><tr>
+        <th>code</th><th>名称</th><th>优先级</th><th>collections(JSON)</th><th>counselor_extra(JSON)</th><th>操作</th>
+      </tr></thead><tbody id="intentBody"></tbody></table>
+    </section>
+    <section id="tab-audit">
+      <table><thead><tr><th>时间</th><th>操作者</th><th>动作</th><th>对象</th><th>详情</th></tr></thead>
+      <tbody id="auditBody"></tbody></table>
+    </section>
+  </main>
+</div>
+
+<div id="modal"><div class="box">
+  <h3 id="modalTitle">新增 FAQ</h3>
+  <label>faq_id</label><input id="f_faq_id">
+  <label>问题</label><input id="f_question">
+  <label>标准答案</label><textarea id="f_answer" rows="4"></textarea>
+  <label>分类</label><input id="f_category">
+  <label>intent(CSV 词汇)</label>
+  <select id="f_intent">
+    <option>咨询服务</option><option>情绪疏导</option><option>测评解读</option><option>心理科普</option><option>危机干预</option>
+  </select>
+  <label>audience</label>
+  <select id="f_audience"><option value="public">public</option><option value="counselor">counselor</option></select>
+  <label>审核状态</label>
+  <select id="f_review">
+    <option value="approved">approved</option><option value="pending">pending</option><option value="rejected">rejected</option>
+  </select>
+  <label>来源类型</label><input id="f_source_type" value="manual">
+  <div class="actions">
+    <button onclick="closeModal()">取消</button>
+    <button class="primary" onclick="saveFaq()">保存</button>
+  </div>
+</div></div>
+
+<script>
+  const token = sessionStorage.getItem('mc_admin_token');
+  const headers = () => ({ 'X-Admin-Token': token, 'Content-Type': 'application/json' });
+
+  if (token) { document.getElementById('loginPage').classList.add('hidden'); document.getElementById('mainPage').classList.remove('hidden'); init(); }
+
+  async function api(path, opts = {}) {
+    const res = await fetch(path, { ...opts, headers: { 'X-Admin-Token': token, ...(opts.headers || {}) } });
+    if (res.status === 401) { logout(); throw new Error('未登录'); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || '请求失败');
+    return data;
+  }
+  function toast(msg) {
+    const t = document.createElement('div');
+    t.className = 'toast'; t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 2500);
+  }
+  function logout() {
+    sessionStorage.removeItem('mc_admin_token');
+    location.reload();
+  }
+
+  // ---------- 登录 ----------
+  async function doLogin() {
+    const res = await fetch('/api/admin/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: document.getElementById('loginUser').value, password: document.getElementById('loginPass').value }),
+    });
+    if (res.status === 401) { document.getElementById('loginError').textContent = '账号或密码错误'; return; }
+    const data = await res.json();
+    sessionStorage.setItem('mc_admin_token', data.token);
+    location.reload();
+  }
+
+  // ---------- Tab ----------
+  function switchTab(name) {
+    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    document.querySelectorAll('main section').forEach(s => s.classList.toggle('active', s.id === 'tab-' + name));
+    if (name === 'status') loadStatus();
+    if (name === 'faq') loadFaqs();
+    if (name === 'docs') loadDocs();
+    if (name === 'intents') loadIntents();
+    if (name === 'audit') loadAudit();
+  }
+  function init() { loadStatus(); setInterval(() => { if (document.getElementById('tab-status').classList.contains('active')) loadStatus(); }, 10000); }
+
+  // ---------- 状态 ----------
+  async function loadStatus() {
+    const st = await api('/api/admin/status');
+    const names = { mysql: 'MySQL', redis: 'Redis', milvus: 'Milvus', llm: 'LLM 服务' };
+    document.getElementById('statusGrid').innerHTML = Object.entries(names).map(([k, label]) =>
+      `<div class="status-card"><div class="name">${label}</div>
+       <div class="state ${st[k] ? 'ok' : 'bad'}">${st[k] ? '正常' : '异常'}</div>
+       <div class="time">${new Date().toLocaleTimeString()}</div></div>`).join('');
+  }
+
+  // ---------- FAQ ----------
+  async function loadFaqs() {
+    const filter = document.getElementById('faqFilter').value;
+    const data = await api('/api/admin/faq' + (filter ? `?review_status=${filter}` : ''));
+    document.getElementById('faqBody').innerHTML = (data.faqs || []).slice(0, 200).map(f =>
+      `<tr><td>${esc(f.faq_id)}</td><td>${esc(f.question).slice(0, 60)}</td><td>${esc(f.category || '')}</td>
+       <td>${esc(f.review_status)}</td><td>${esc(f.source_type || '')}</td>
+       <td><span class="op" onclick="editFaq('${escAttr(f.faq_id)}')">编辑</span>
+           <span class="op" onclick="toggleReview('${escAttr(f.faq_id)}', '${escAttr(f.review_status)}')">审核切换</span>
+           <span class="op danger" onclick="delFaq('${escAttr(f.faq_id)}')">删除</span></td></tr>`).join('');
+  }
+  let editingId = null;
+  function openFaqModal() { editingId = null; document.getElementById('modalTitle').textContent = '新增 FAQ'; ['f_faq_id','f_question','f_answer','f_category','f_source_type'].forEach(id => document.getElementById(id).value = ''); document.getElementById('modal').classList.add('open'); }
+  function closeModal() { document.getElementById('modal').classList.remove('open'); }
+  function editFaq(id) {
+    fetch(`/api/admin/faq?review_status=`, { headers: headers() }).then(r => r.json()).then(d => {
+      const f = (d.faqs || []).find(x => x.faq_id === id);
+      if (!f) return;
+      editingId = id;
+      document.getElementById('modalTitle').textContent = '编辑 FAQ';
+      document.getElementById('f_faq_id').value = f.faq_id; document.getElementById('f_faq_id').disabled = true;
+      document.getElementById('f_question').value = f.question;
+      document.getElementById('f_answer').value = f.answer;
+      document.getElementById('f_category').value = f.category || '';
+      document.getElementById('f_intent').value = f.intent || '心理科普';
+      document.getElementById('f_audience').value = f.audience || 'public';
+      document.getElementById('f_review').value = f.review_status || 'pending';
+      document.getElementById('f_source_type').value = f.source_type || 'manual';
+      document.getElementById('modal').classList.add('open');
+    });
+  }
+  async function saveFaq() {
+    const body = {
+      faq_id: document.getElementById('f_faq_id').value.trim(),
+      question: document.getElementById('f_question').value.trim(),
+      answer: document.getElementById('f_answer').value.trim(),
+      category: document.getElementById('f_category').value.trim(),
+      intent: document.getElementById('f_intent').value,
+      audience: document.getElementById('f_audience').value,
+      review_status: document.getElementById('f_review').value,
+      source_type: document.getElementById('f_source_type').value.trim(),
+    };
+    if (!body.faq_id || !body.question || !body.answer) { toast('faq_id/问题/答案必填'); return; }
+    try {
+      if (editingId) { await api(`/api/admin/faq/${editingId}`, { method: 'PUT', body: JSON.stringify(body) }); }
+      else { await api('/api/admin/faq', { method: 'POST', body: JSON.stringify(body) }); }
+      closeModal(); loadFaqs(); toast('已保存,FAQ 缓存已失效');
+    } catch (e) { toast(e.message); }
+  }
+  async function delFaq(id) {
+    if (!confirm(`确定删除 FAQ ${id}?`)) return;
+    await api(`/api/admin/faq/${id}`, { method: 'DELETE' });
+    loadFaqs(); toast('已删除');
+  }
+  async function toggleReview(id, current) {
+    const next = current === 'approved' ? 'pending' : 'approved';
+    await api(`/api/admin/faq/${id}`, { method: 'PUT', body: JSON.stringify({ review_status: next }) });
+    loadFaqs(); toast(`审核状态已切换为 ${next}`);
+  }
+
+  // ---------- 文档 ----------
+  async function loadDocs() {
+    const data = await api('/api/admin/documents');
+    document.getElementById('docBody').innerHTML = (data.documents || []).map(d =>
+      `<tr><td>${esc(d.doc_id)}</td><td>${esc(d.title || '').slice(0, 40)}</td><td>${esc(d.category || '')}</td>
+       <td>${esc(d.audience)}</td><td>${esc(d.review_status)}</td><td>${esc(d.index_status)}</td><td>${d.chunk_count}</td>
+       <td><span class="op" onclick="reindexOne('${escAttr(d.doc_id)}')">重索引</span>
+           <span class="op" onclick="toggleDocReview('${escAttr(d.doc_id)}', '${escAttr(d.review_status)}')">审核切换</span>
+           <span class="op danger" onclick="delDoc('${escAttr(d.doc_id)}')">删除</span></td></tr>`).join('');
+  }
+  async function toggleDocReview(id, current) {
+    const next = current === 'approved' ? 'pending' : 'approved';
+    await api(`/api/admin/documents/${id}`, { method: 'PUT', body: JSON.stringify({ review_status: next }) });
+    loadDocs(); toast(`文档审核状态已切换为 ${next}(向量已联动${next === 'approved' ? '重索引' : '清理'})`);
+  }
+  async function uploadDoc() {
+    const file = document.getElementById('docFile').files[0];
+    if (!file) { toast('请先选择文件'); return; }
+    const form = new FormData();
+    form.append('file', file);
+    try {
+      const res = await fetch('/api/admin/documents/upload', { method: 'POST', headers: { 'X-Admin-Token': token }, body: form });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail);
+      toast(`上传成功:${data.chunks} 个子块`); loadDocs();
+    } catch (e) { toast(e.message); }
+  }
+  async function reindexOne(docId) {
+    toast('重索引中,请稍候...');
+    await api('/api/admin/documents/reindex', { method: 'POST', body: JSON.stringify({ doc_id: docId }) });
+    loadDocs(); toast('重索引完成');
+  }
+  async function reindexAll() {
+    if (!confirm('全量重索引约需数分钟,确认?')) return;
+    toast('全量重索引中,请稍候...');
+    await api('/api/admin/documents/reindex', { method: 'POST', body: JSON.stringify({}) });
+    loadDocs(); toast('全量重索引完成');
+  }
+  async function delDoc(id) {
+    if (!confirm(`确定删除文档 ${id}?将同时清理向量数据。`)) return;
+    await api(`/api/admin/documents/${id}`, { method: 'DELETE' });
+    loadDocs(); toast('已删除');
+  }
+
+  // ---------- 意图类别 ----------
+  async function loadIntents() {
+    const data = await api('/api/admin/intents');
+    document.getElementById('intentBody').innerHTML = (data.intents || []).map(i =>
+      `<tr><td>${esc(i.code)}</td><td>${esc(i.name)}</td><td>${i.priority}</td>
+       <td><textarea class="json" rows="2" id="col-${escAttr(i.code)}">${esc(JSON.stringify(i.collections))}</textarea></td>
+       <td><textarea class="json" rows="2" id="ext-${escAttr(i.code)}">${esc(JSON.stringify(i.counselor_extra))}</textarea></td>
+       <td><span class="op" onclick="saveIntent('${escAttr(i.code)}')">保存</span></td></tr>`).join('');
+  }
+  async function saveIntent(code) {
+    let collections, extra;
+    try {
+      collections = JSON.parse(document.getElementById(`col-${code}`).value);
+      extra = JSON.parse(document.getElementById(`ext-${code}`).value);
+    } catch (e) { toast('JSON 格式错误'); return; }
+    await api(`/api/admin/intents/${code}`, { method: 'PUT', body: JSON.stringify({ collections, counselor_extra: extra }) });
+    toast('已保存,检索过滤即时生效');
+  }
+
+  // ---------- 审计 ----------
+  async function loadAudit() {
+    const data = await api('/api/admin/audit');
+    document.getElementById('auditBody').innerHTML = (data.audit || []).map(a =>
+      `<tr><td>${a.created_at}</td><td>${esc(a.operator)}</td><td>${esc(a.action)}</td>
+       <td>${esc(a.target || '')}</td><td>${esc((a.detail || '').slice(0, 80))}</td></tr>`).join('');
+  }
+
+  function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function escAttr(s) { return esc(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/\\/g,'&#92;'); }
+</script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+services:
+  milvus:
+    image: milvusdb/milvus:v2.5.0
+    command: ["milvus", "run", "standalone"]
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: "/var/lib/milvus/etcd"
+      COMMON_STORAGETYPE: "local"
+    volumes:
+      - ./volumes/milvus:/var/lib/milvus
+    ports:
+      - "19531:19530"
+      - "9092:9091"
+    restart: unless-stopped
+
+  attu:
+    image: zilliz/attu:v2.6.5
+    restart: always
+    ports:
+      - "3011:3000"
+
+  redis:
+    image: redis:6-alpine
+    restart: always
+    ports:
+      - "6381:6379"    # 端口映射，本地端口：docker内部端口，后面这个不要动，只能改前面
+    volumes:
+      - ./volumes/redis:/data
+    command: redis-server --appendonly yes --requirepass 123456     # 密码，正规项目一定要改，不能用弱密码
+
+  mysql:
+    image: mysql:8.0.39
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: 123456         # root账号的密码，这个密码我们一般不用
+      MYSQL_DATABASE: mindcare             # 数据库名，这个我们自己取，取好之后不要改
+      MYSQL_USER: mindcare                 # 用户名，edu_rag数据库的用户名
+      MYSQL_PASSWORD: 123456              # 用户名对应的密码，edu_rag数据库的密码
+      TZ: Asia/Shanghai
+    ports:
+      - "3312:3306"                       # 端口映射，本地端口：3310，docker内部端口：3306，修改是为了回避端口冲突
+    volumes:
+      - ./volumes/mysql/data:/var/lib/mysql
+      - ./volumes/mysql/conf:/etc/mysql/conf.d
+      - ./volumes/mysql/init:/docker-entrypoint-initdb.d
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
